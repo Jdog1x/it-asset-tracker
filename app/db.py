@@ -18,11 +18,11 @@ def get_database_url() -> str | URL:
         return os.environ["DATABASE_URL"]
     return URL.create(
         "postgresql+psycopg",
-        username=os.getenv("POSTGRES_USER", "jaden"),
+        username=os.getenv("POSTGRES_USER", "tracker"),
         password=os.getenv("POSTGRES_PASSWORD", ""),
         host=os.getenv("DB_HOST", "localhost"),
         port=int(os.getenv("DB_PORT", "5432")),
-        database=os.getenv("POSTGRES_DB", "jadens_log"),
+        database=os.getenv("POSTGRES_DB", "asset_tracker"),
     )
 
 

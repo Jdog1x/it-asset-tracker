@@ -1,7 +1,7 @@
 services:
   db:
     image: postgres:17
-    container_name: jadens-log-db
+    container_name: asset-tracker-db
     environment:
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
