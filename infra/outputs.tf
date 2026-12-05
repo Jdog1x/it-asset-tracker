@@ -32,3 +32,14 @@ output "log_group" {
   description = "CloudWatch log group for container logs."
   value       = aws_cloudwatch_log_group.app.name
 }
+
+output "github_actions_variables" {
+  description = "Set these as GitHub repository *variables* (Settings > Secrets and variables > Actions > Variables). None are secret."
+  value = {
+    AWS_REGION          = var.aws_region
+    AWS_DEPLOY_ROLE_ARN = aws_iam_role.github_deploy.arn
+    EC2_INSTANCE_ID     = aws_instance.app.id
+    SSM_DEPLOY_DOCUMENT = aws_ssm_document.deploy.name
+    APP_URL             = "http://${aws_eip.app.public_ip}"
+  }
+}

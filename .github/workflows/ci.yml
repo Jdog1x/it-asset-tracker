@@ -116,3 +116,107 @@ jobs:
       - name: Show container logs
         if: always()
         run: docker logs api
+
+      # Hand the exact image that passed the smoke test to the deploy job (main pushes only)
+      - name: Save image for deploy
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: docker save it-asset-tracker:ci | gzip > image.tar.gz
+
+      - name: Upload image artifact
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@v4
+        with:
+          name: api-image
+          path: image.tar.gz
+          retention-days: 1
+
+  # Push the tested image to ECR (tagged with the commit SHA), deploy it to EC2 via
+  # SSM, and fail unless the live /health/db returns 200.
+  # Auth is GitHub OIDC -> short-lived AWS role credentials; no AWS keys are stored.
+  # Settings come from repository variables (terraform output github_actions_variables);
+  # the job is skipped until AWS_DEPLOY_ROLE_ARN is set.
+  deploy:
+    name: Deploy to AWS
+    runs-on: ubuntu-latest
+    needs: [build-image]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.AWS_DEPLOY_ROLE_ARN != ''
+
+    # One deploy at a time; queue rather than cancel a deploy halfway through
+    concurrency:
+      group: deploy-aws
+      cancel-in-progress: false
+
+    permissions:
+      id-token: write # request the OIDC token
+      contents: read
+
+    env:
+      AWS_REGION: ${{ vars.AWS_REGION }}
+      ECR_REPOSITORY: it-asset-tracker
+      IMAGE_TAG: ${{ github.sha }}
+      INSTANCE_ID: ${{ vars.EC2_INSTANCE_ID }}
+      SSM_DOCUMENT: ${{ vars.SSM_DEPLOY_DOCUMENT }}
+      APP_URL: ${{ vars.APP_URL }}
+
+    steps:
+      - name: Download tested image
+        uses: actions/download-artifact@v4
+        with:
+          name: api-image
+
+      - name: Load image
+        run: gunzip -c image.tar.gz | docker load
+
+      - name: Configure AWS credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@v5
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          role-session-name: gha-deploy-${{ github.run_id }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - name: Log in to Amazon ECR
+        id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Push image tagged with the commit SHA
+        env:
+          REGISTRY: ${{ steps.ecr.outputs.registry }}
+        run: |
+          IMAGE="$REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG"
+          # Tags are immutable, so a re-run of the same commit reuses the existing image
+          if aws ecr describe-images --repository-name "$ECR_REPOSITORY" --image-ids imageTag="$IMAGE_TAG" >/dev/null 2>&1; then
+            echo "$IMAGE already in ECR, skipping push"
+          else
+            docker tag it-asset-tracker:ci "$IMAGE"
+            docker push "$IMAGE"
+          fi
+
+      - name: Deploy to EC2 via SSM
+        run: |
+          CMD_ID=$(aws ssm send-command \
+            --document-name "$SSM_DOCUMENT" \
+            --instance-ids "$INSTANCE_ID" \
+            --parameters "imageTag=$IMAGE_TAG" \
+            --comment "deploy ${IMAGE_TAG::7} (run $GITHUB_RUN_ID)" \
+            --query Command.CommandId --output text)
+          echo "SSM command: $CMD_ID"
+
+          # Poll until the command finishes (pull + restart + health check, up to ~10 min)
+          STATUS=Pending
+          for _ in $(seq 1 120); do
+            sleep 5
+            STATUS=$(aws ssm get-command-invocation --command-id "$CMD_ID" --instance-id "$INSTANCE_ID" \
+              --query Status --output text 2>/dev/null || echo Pending)
+            case "$STATUS" in Pending|InProgress|Delayed) continue ;; *) break ;; esac
+          done
+
+          echo "--- instance output ---"
+          aws ssm get-command-invocation --command-id "$CMD_ID" --instance-id "$INSTANCE_ID" \
+            --query '[StandardOutputContent, StandardErrorContent]' --output text || true
+          echo "Status: $STATUS"
+          [ "$STATUS" = "Success" ]
+
+      - name: Verify live /health/db returns 200
+        run: |
+          curl --fail --silent --show-error --retry 10 --retry-delay 3 --retry-all-errors "$APP_URL/health/db"
+          echo
