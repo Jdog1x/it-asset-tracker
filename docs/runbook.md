@@ -103,7 +103,7 @@ The health alarms treat missing data as unhealthy. If the instance is stopped or
 
 ## 5. Database restore
 
-RDS keeps 7 days of automated backups, so it can restore to **any second** in that window (point-in-time restore). A restore always creates a **new** instance; it never overwrites the existing one.
+RDS keeps automated backups for `db_backup_retention_days` (7 by default; **1 on this AWS Free plan account**, which caps retention), so it can restore to **any second** in that window (point-in-time restore). A restore always creates a **new** instance; it never overwrites the existing one.
 
 > The restored DB has the master password that was valid at the restore point. If you rotated the password after that point, see [section 6](#6-rotate-the-database-password) to bring it back in line with Secrets Manager.
 
@@ -171,7 +171,7 @@ The plan is to restore into a **new instance that takes the original name**. The
    - `--source-db-instance-identifier it-asset-tracker-dev-postgres-old`
    - `--target-db-instance-identifier it-asset-tracker-dev-postgres`
    - `--restore-time <time>` instead of `--use-latest-restorable-time`
-   - `--backup-retention-period 7`
+   - `--backup-retention-period 7` (or `1` on a Free plan account)
    - drop the `Purpose` tag
 
 4. **Reconnect the app** by redeploying the current tag, which re-reads the secret and restarts the container. Then check `curl -f "$URL/health/db"`.

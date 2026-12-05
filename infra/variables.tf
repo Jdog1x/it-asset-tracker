@@ -109,7 +109,7 @@ variable "alarm_email" {
 }
 
 variable "db_backup_retention_days" {
-  description = "Days of RDS automated backups (point-in-time restore window)."
+  description = "Days of RDS automated backups (point-in-time restore window). AWS Free plan accounts allow at most 1."
   type        = number
   default     = 7
 }
