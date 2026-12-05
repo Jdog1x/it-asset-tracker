@@ -5,6 +5,7 @@
 #
 # Usage: deploy-app.sh <git-sha>     deploy a specific image (what CI and rollbacks use)
 #        deploy-app.sh --latest      deploy the most recently pushed image (used at first boot)
+#        deploy-app.sh --current     redeploy the running tag (e.g. to pick up a rotated DB password)
 set -euo pipefail
 
 source /etc/it-asset-tracker/config
@@ -63,8 +64,11 @@ healthy() {
   return 1
 }
 
-TAG=${1:?usage: deploy-app.sh <git-sha> | --latest}
-if [[ $TAG == --latest ]]; then
+TAG=${1:?usage: deploy-app.sh <git-sha> | --latest | --current}
+if [[ $TAG == --current ]]; then
+  TAG=$(cat "$STATE_DIR/current_tag" 2>/dev/null || true)
+  [[ -n $TAG ]] || { log "Nothing deployed yet; nothing to redeploy."; exit 1; }
+elif [[ $TAG == --latest ]]; then
   TAG=$(resolve_latest)
   if [[ -z $TAG || $TAG == None ]]; then
     log "No images in ECR yet; nothing to deploy. CI will deploy on the next push to main."

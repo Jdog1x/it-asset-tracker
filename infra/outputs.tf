@@ -43,3 +43,18 @@ output "github_actions_variables" {
     APP_URL             = "http://${aws_eip.app.public_ip}"
   }
 }
+
+output "alarm_topic_arn" {
+  description = "SNS topic for alarms (confirm the email subscription after the first apply)."
+  value       = aws_sns_topic.alarms.arn
+}
+
+output "rds_security_group_id" {
+  description = "Used by the DB restore test in docs/runbook.md."
+  value       = aws_security_group.rds.id
+}
+
+output "db_subnet_group" {
+  description = "Used by the DB restore test in docs/runbook.md."
+  value       = aws_db_subnet_group.main.name
+}
