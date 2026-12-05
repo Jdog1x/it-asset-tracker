@@ -1,0 +1,13 @@
+# Keep the image small and secrets out of it
+.git
+.github
+.venv
+venv
+.env
+__pycache__/
+*.pyc
+.pytest_cache/
+tests/
+*.db
+.vscode/
+README.md

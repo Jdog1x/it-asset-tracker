@@ -1,10 +1,11 @@
 import os
 import tempfile
 
-# Tests use a throwaway SQLite file so they run anywhere (including GitHub Actions)
-# without needing Postgres. Must be set before the app is imported.
+# If DATABASE_URL is already set (e.g. CI's Postgres job), tests use that database.
+# Otherwise fall back to a throwaway SQLite file so they run anywhere with no services.
+# Must be set before the app is imported.
 _tmpdir = tempfile.mkdtemp()
-os.environ["DATABASE_URL"] = f"sqlite:///{os.path.join(_tmpdir, 'test.db')}"
+os.environ.setdefault("DATABASE_URL", f"sqlite:///{os.path.join(_tmpdir, 'test.db')}")
 
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402

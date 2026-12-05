@@ -12,9 +12,10 @@ Built as a Cloud/DevOps portfolio project: the app is intentionally small so the
 |---|---|
 | API | Python 3.13, FastAPI, Pydantic |
 | Database | PostgreSQL 17, SQLAlchemy 2 |
-| Local environment | Docker Compose |
-| CI | GitHub Actions (tests on every push and PR) |
-| Planned | Dockerfile, Terraform on AWS (VPC, ECS/EC2, RDS, S3, IAM), CloudWatch monitoring |
+| Container | Dockerfile (python:3.13-slim, non-root user, health check) |
+| Local environment | Docker Compose (API + Postgres) |
+| CI | GitHub Actions: tests on SQLite and PostgreSQL 17, Docker image build + health smoke test |
+| Planned | Terraform on AWS (VPC, ECS/EC2, RDS, S3, IAM), CloudWatch monitoring |
 
 ## API overview
 
@@ -36,17 +37,33 @@ Design notes:
 
 Interactive docs are served at `/docs` when the app is running.
 
-## Run it locally
+## Run with Docker
 
-Requirements: Docker Desktop, Python 3.13.
+Requirements: Docker Desktop.
+
+```bash
+cp .env.example .env          # Windows: copy .env.example .env
+# edit .env and set POSTGRES_PASSWORD
+
+docker compose up -d --build
+```
+
+This starts Postgres and the API; the API waits until the database is healthy. Open http://localhost:8000/docs.
+
+Check status with `docker compose ps` (both containers should show `healthy`). Stop with `docker compose down` (add `-v` to also delete the database volume).
+
+## Run it locally (for development)
+
+
+Requirements: Docker Desktop, Python 3.13. Runs the API on your machine with hot reload; Postgres still runs in Docker.
 
 ```bash
 # 1. Configure secrets (never committed)
 cp .env.example .env          # Windows: copy .env.example .env
 # edit .env and set POSTGRES_PASSWORD
 
-# 2. Start Postgres
-docker compose up -d
+# 2. Start only Postgres
+docker compose up -d db
 
 # 3. Install and run the API
 python -m venv .venv
@@ -62,13 +79,16 @@ Open http://localhost:8000/docs.
 pytest -v
 ```
 
-Tests run against a throwaway SQLite database, so they need no running services. The same suite runs in GitHub Actions on every push.
+By default tests run against a throwaway SQLite database, so they need no running services. Set `DATABASE_URL` to run them against Postgres instead. **Warning:** the tests drop all tables, so never point it at a database you care about.
+
+In GitHub Actions the suite runs twice on every push and PR: once on SQLite and once on a real PostgreSQL 17 service container. If both pass, CI builds the Docker image, starts it against Postgres, and fails unless `/health` and `/health/db` return 200.
 
 ## Roadmap
 
 - [x] API with Postgres, Docker Compose, automated tests
 - [x] CI pipeline (GitHub Actions)
-- [ ] Dockerfile for the API; CI builds the image
+- [x] Dockerfile for the API; CI builds the image
+- [x] Tests run against real Postgres in CI
 - [ ] Terraform: VPC, compute, RDS, S3, IAM (least privilege)
 - [ ] CD: push to `main` deploys to AWS
 - [ ] CloudWatch logs, dashboards, and alarms
