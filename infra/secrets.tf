@@ -28,4 +28,9 @@ resource "aws_secretsmanager_secret_version" "db" {
     password = ephemeral.random_password.db.result
   })
   secret_string_wo_version = var.db_password_version
+
+  # Write the secret only after RDS has accepted the same password. If RDS fails
+  # (e.g. on create), the secret isn't written, and the retry's fresh password goes
+  # to both, so they can't drift apart.
+  depends_on = [aws_db_instance.main]
 }
