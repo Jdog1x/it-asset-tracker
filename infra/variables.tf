@@ -97,3 +97,15 @@ variable "alarm_email" {
     error_message = "alarm_email must be a valid email address."
   }
 }
+
+variable "db_backup_retention_days" {
+  description = "Days of RDS automated backups (point-in-time restore window)."
+  type        = number
+  default     = 7
+}
+
+variable "db_password_version" {
+  description = "Bump this (1 -> 2 -> ...) and apply to rotate the DB password. See docs/runbook.md."
+  type        = number
+  default     = 1
+}

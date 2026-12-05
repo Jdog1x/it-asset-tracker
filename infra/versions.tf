@@ -1,6 +1,7 @@
 terraform {
-  # 1.10+ is needed for S3-native state locking (use_lockfile), so no DynamoDB table
-  required_version = ">= 1.10"
+  # 1.10+: S3-native state locking (no DynamoDB). 1.11+: write-only arguments, so the
+  # DB password never lands in state.
+  required_version = ">= 1.11"
 
   required_providers {
     aws = {
