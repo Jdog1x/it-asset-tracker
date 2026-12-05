@@ -221,6 +221,8 @@ cd infra
 terraform destroy
 ```
 
+Before destroying, delete the `AWS_DEPLOY_ROLE_ARN` repository variable in GitHub. The deploy job then skips itself, instead of failing against resources that no longer exist.
+
 What gets deleted:
 - the RDS instance (no final snapshot) and its automated backups
 - the secret (immediately, no recovery window)
@@ -232,6 +234,6 @@ Rebuild later:
 terraform apply
 ```
 
-After a rebuild, update the GitHub repository variables, because the role ARN, instance ID and IP may change (`terraform output github_actions_variables`). Then push to `main`, or run the manual deploy, to put an image on the new instance.
+After a rebuild, update the GitHub repository variables from `terraform output github_actions_variables`: the instance ID and public IP (`APP_URL`) change on every rebuild. If you deleted `AWS_DEPLOY_ROLE_ARN` to pause deploys while the stack was down, add it back. Then push to `main`, or run the manual deploy, to put an image on the new instance.
 
 The state bucket (`infra/bootstrap`) is protected by `prevent_destroy` and costs a few cents a month at most.

@@ -12,10 +12,13 @@ terraform apply
 
 # 2. Main stack
 cd ..
-cp terraform.tfvars.example terraform.tfvars   # set alarm_email
+cp terraform.tfvars.example terraform.tfvars   # set alarm_email (Free plan accounts: db_backup_retention_days = 1)
 terraform init
 terraform plan
+terraform apply
 ```
+
+Tear down with `terraform destroy` (the state bucket is kept). Operations: [docs/runbook.md](../docs/runbook.md).
 
 ## Rules
 

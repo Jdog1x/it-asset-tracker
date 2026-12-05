@@ -6,6 +6,8 @@ A REST API for tracking IT equipment (laptops, servers, NAS, network gear, print
 
 Built as a Cloud/DevOps portfolio project. The app is intentionally small so the focus stays on how it is **containerized, tested, deployed and operated**. It runs on AWS, provisioned with Terraform and deployed by GitHub Actions on every push to `main`.
 
+> **Status:** the AWS stack is torn down between demos to keep costs near $0 (`terraform destroy`). It rebuilds in about 15 minutes with `terraform apply`. The [screenshots](#screenshots) below were taken from the live deployment.
+
 ## Stack
 
 | Layer | Tech |
@@ -121,6 +123,7 @@ terraform apply        # creates the S3 state bucket (versioned, encrypted, priv
 cd infra
 cp terraform.tfvars.example terraform.tfvars   # set alarm_email (file is gitignored)
 # On an AWS Free plan account also set db_backup_retention_days = 1 (the plan's limit)
+# The deploy pipeline needs GitHub repository variables; see below
 terraform init
 terraform plan
 terraform apply                                # about 10-15 min (RDS is the slow part)
@@ -149,7 +152,7 @@ cd infra
 terraform destroy      # removes everything except the state bucket
 ```
 
-To start again, run `terraform apply`, then update the GitHub variables (the instance ID and role ARN change).
+To start again, run `terraform apply`, then update the GitHub variables from `terraform output github_actions_variables`. The instance ID and public IP (`APP_URL`) change on every rebuild. If you deleted `AWS_DEPLOY_ROLE_ARN` to pause deploys, add it back.
 
 Day-two operations are in **[docs/runbook.md](docs/runbook.md)**: rollback, logs, alarms, the DB restore test, point-in-time recovery, password rotation and Session Manager access.
 
@@ -199,7 +202,7 @@ Captured from the live deployment.
 2. **GitHub couldn't assume the deploy role.** CloudTrail showed GitHub now sends an OIDC subject with immutable IDs (`repo:owner@id/repo@id:ref:refs/heads/main`). The trust policy accepts that exact value as well as the plain one. The ID form is stricter, because a deleted-and-recreated repo with the same name can't match it.
 3. **The app couldn't log in to Postgres.** The failed RDS create in step 1 had already written a password to Secrets Manager. The retry created RDS with a different one. I rotated the password with the runbook procedure, which sends one new value to both. The secret is now written only after RDS accepts the password, so this can't recur.
 
-In each case the deploy script did its job: it refused to mark a broken release as live.
+None of these reached users. CI stopped at the failing step each time, and in the third case the deploy script's `/health/db` check refused to mark the broken release as live.
 
 ## API overview
 
