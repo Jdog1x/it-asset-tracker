@@ -1,0 +1,61 @@
+#!/bin/bash
+# First-boot setup for the API instance (rendered by Terraform; contains no secrets).
+# Output is in /var/log/cloud-init-output.log (read it via Session Manager).
+set -euxo pipefail
+
+# ---- Docker and tools (AWS CLI v2 and curl ship with Amazon Linux 2023) ----
+dnf install -y --setopt=retries=10 docker jq
+systemctl enable --now docker
+
+# ---- Non-secret config shared by the scripts ----
+install -d -m 0755 /etc/it-asset-tracker
+install -d -m 0700 /var/lib/it-asset-tracker
+cat > /etc/it-asset-tracker/config <<'CONFIG'
+REGION="${region}"
+REPO_URL="${repo_url}"
+SECRET_ID="${secret_arn}"
+DB_HOST="${db_host}"
+DB_PORT="${db_port}"
+DB_NAME="${db_name}"
+LOG_GROUP="${log_group}"
+METRIC_NAMESPACE="${metric_namespace}"
+ENVIRONMENT="${environment}"
+CONFIG
+
+# ---- Scripts (source: infra/scripts/) ----
+cat > /usr/local/bin/deploy-app.sh <<'SCRIPT'
+${deploy_script}
+SCRIPT
+cat > /usr/local/bin/report-health.sh <<'SCRIPT'
+${health_script}
+SCRIPT
+chmod 0755 /usr/local/bin/deploy-app.sh /usr/local/bin/report-health.sh
+
+# ---- Health reporter: every minute ----
+cat > /etc/systemd/system/report-health.service <<'UNIT'
+[Unit]
+Description=Publish API health to CloudWatch
+After=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/report-health.sh
+UNIT
+
+cat > /etc/systemd/system/report-health.timer <<'UNIT'
+[Unit]
+Description=Publish API health to CloudWatch every minute
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=1min
+
+[Install]
+WantedBy=timers.target
+UNIT
+
+systemctl daemon-reload
+systemctl enable --now report-health.timer
+
+# ---- First deploy: newest image in ECR, if CI has pushed one yet ----
+/usr/local/bin/deploy-app.sh --latest || echo "Initial deploy failed; check the log above"

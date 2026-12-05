@@ -1,6 +1,34 @@
-# Outputs are added as each step's resources land (VPC ID, ECR URL, instance ID, ...).
-
 output "aws_region" {
   description = "Region the stack is deployed to."
   value       = var.aws_region
+}
+
+output "app_url" {
+  description = "Public URL of the API (port 80)."
+  value       = "http://${aws_eip.app.public_ip}"
+}
+
+output "instance_id" {
+  description = "EC2 instance ID (use with SSM Session Manager)."
+  value       = aws_instance.app.id
+}
+
+output "ecr_repository_url" {
+  description = "ECR repository CI pushes to."
+  value       = aws_ecr_repository.app.repository_url
+}
+
+output "db_endpoint" {
+  description = "Private RDS endpoint (only reachable from the API instance)."
+  value       = aws_db_instance.main.address
+}
+
+output "db_secret_arn" {
+  description = "Secrets Manager secret holding the DB master credentials."
+  value       = aws_secretsmanager_secret.db.arn
+}
+
+output "log_group" {
+  description = "CloudWatch log group for container logs."
+  value       = aws_cloudwatch_log_group.app.name
 }
