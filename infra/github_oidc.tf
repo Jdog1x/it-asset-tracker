@@ -22,10 +22,15 @@ data "aws_iam_policy_document" "github_assume" {
     }
 
     # Exact match: this repo, main branch. Pull requests and other branches get nothing.
+    # GitHub sends one of two subject formats (plain names, or names with immutable
+    # numeric IDs), so both exact values for this repo's main branch are accepted.
     condition {
       test     = "StringEquals"
       variable = "token.actions.githubusercontent.com:sub"
-      values   = ["repo:${var.github_repo}:ref:refs/heads/main"]
+      values = compact([
+        "repo:${var.github_repo}:ref:refs/heads/main",
+        var.github_repo_immutable == "" ? "" : "repo:${var.github_repo_immutable}:ref:refs/heads/main",
+      ])
     }
   }
 }

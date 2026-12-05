@@ -29,6 +29,16 @@ variable "github_repo" {
   }
 }
 
+variable "github_repo_immutable" {
+  description = <<-EOT
+    The repo as GitHub's newer OIDC subject claim names it: owner@owner_id/repo@repo_id.
+    The numeric IDs mean a deleted-and-recreated repo with the same name can't match.
+    Set to "" to trust only the plain owner/repo form.
+  EOT
+  type        = string
+  default     = "Jdog1x@219741014/it-asset-tracker@1483105547"
+}
+
 # ---- Network (Step 2) ----
 
 variable "vpc_cidr" {
