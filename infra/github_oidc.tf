@@ -1,9 +1,26 @@
 # GitHub Actions authenticates to AWS with short-lived OIDC tokens: no AWS keys in GitHub.
 # Only workflows running on this repo's main branch can assume the deploy role.
 
+# An AWS account can hold only one OIDC provider for GitHub. The cloud-security-scanner
+# stack in this account creates it, so by default this stack looks it up instead.
+# If the scanner stack isn't deployed, set create_github_oidc_provider = true.
 resource "aws_iam_openid_connect_provider" "github" {
+  count          = var.create_github_oidc_provider ? 1 : 0
   url            = "https://token.actions.githubusercontent.com"
   client_id_list = ["sts.amazonaws.com"]
+}
+
+data "aws_iam_openid_connect_provider" "github" {
+  count = var.create_github_oidc_provider ? 0 : 1
+  url   = "https://token.actions.githubusercontent.com"
+}
+
+locals {
+  github_oidc_provider_arn = (
+    var.create_github_oidc_provider
+    ? aws_iam_openid_connect_provider.github[0].arn
+    : data.aws_iam_openid_connect_provider.github[0].arn
+  )
 }
 
 data "aws_iam_policy_document" "github_assume" {
@@ -12,7 +29,7 @@ data "aws_iam_policy_document" "github_assume" {
 
     principals {
       type        = "Federated"
-      identifiers = [aws_iam_openid_connect_provider.github.arn]
+      identifiers = [local.github_oidc_provider_arn]
     }
 
     condition {

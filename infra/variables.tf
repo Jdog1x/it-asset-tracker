@@ -29,6 +29,16 @@ variable "github_repo" {
   }
 }
 
+variable "create_github_oidc_provider" {
+  description = <<-EOT
+    An AWS account can hold only one OIDC provider for token.actions.githubusercontent.com.
+    false (default): look up the one the cloud-security-scanner stack created.
+    true: create it here (only when no other stack in the account has it).
+  EOT
+  type        = bool
+  default     = false
+}
+
 variable "github_repo_immutable" {
   description = <<-EOT
     The repo as GitHub's newer OIDC subject claim names it: owner@owner_id/repo@repo_id.

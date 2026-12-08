@@ -234,6 +234,8 @@ Rebuild later:
 terraform apply
 ```
 
+The GitHub OIDC provider is shared: an AWS account can hold only one, and the [cloud-security-scanner](https://github.com/Jdog1x/cloud-security-scanner) stack in this account owns it. By default this stack looks it up (`create_github_oidc_provider = false`). If the scanner stack is not deployed, set `create_github_oidc_provider = true` in `terraform.tfvars` so this stack creates it instead.
+
 After a rebuild, update the GitHub repository variables from `terraform output github_actions_variables`: the instance ID and public IP (`APP_URL`) change on every rebuild. If you deleted `AWS_DEPLOY_ROLE_ARN` to pause deploys while the stack was down, add it back. Then push to `main`, or run the manual deploy, to put an image on the new instance.
 
 The state bucket (`infra/bootstrap`) is protected by `prevent_destroy` and costs a few cents a month at most.
